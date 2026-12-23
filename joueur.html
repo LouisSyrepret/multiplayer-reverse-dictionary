@@ -1,0 +1,259 @@
+<!doctype html>
+<html>
+	<head>
+        <title>Complétude</title>
+		<meta charset="utf-8">
+        
+        <link href="joueurstyle.css" rel="stylesheet" />
+		<script src="https://unpkg.com/peerjs@1.3.1/dist/peerjs.min.js"></script>
+    </head>
+    <body>
+        <div id="fond">
+            <div id="contenant">
+                <b>Pseudonyme:</b><br>
+				<input type="text" id="pseudo"><br>
+				
+				<table>
+                    <tr><td><button onclick="image_avant()" class="fleche">◀</button></td><td><div id="profil"></div></td><td><button onclick="image_apres()" class="fleche">▶</button></td></tr>
+					<tr><td colspan=3><div id="palette_visage"></div></td></tr>
+					<tr><td colspan=3><div id="palette_fond"></div></td></tr>
+				</table>
+					
+				<br>
+				<b>Code de connexion!</b><br>
+				<input type="text" id="code"><br><br>
+				<button onclick="tenter()">Connecter.</button>
+            </div>
+        </div>
+        
+        <script src="image_profil.js"></script>
+        <script>
+            /** 00 - Page d'accueil. **/
+            
+            // Sélection du profilL
+            let profil = {num:0, fond:palette[11], visage:palette[6]};
+            let pseudo = '';
+            
+            let code_palette = '<table><tr>';
+            for(let i = 0; i<12; i++) {
+                code_palette += '<td><button onclick="choix_visage('+String(i)+')" style="border:none; width:50px; height:40px; background-color:'+palette[i]+';"></button></td>';
+                if(i == 5) { code_palette += '</tr><tr>'; }
+            }
+            code_palette += '</tr></table>';
+            
+            document.getElementById('palette_visage').innerHTML = code_palette;
+            document.getElementById('palette_fond').innerHTML = code_palette.replaceAll('visage', 'fond');
+			
+            function choix_visage(n) {
+                profil.visage = palette[n];
+				afficher_profil();
+            }
+
+            function choix_fond(n) {
+                profil.fond = palette[n];
+				afficher_profil();
+            }
+            
+            function image_avant() { profil.num = (profil.num+NUM_IMG_PROFIL-1)%NUM_IMG_PROFIL; afficher_profil(); }
+            function image_apres() { profil.num = (profil.num+1)%NUM_IMG_PROFIL; afficher_profil(); }
+			
+			function afficher_profil() {
+                document.getElementById('profil').innerHTML = image_de_profil(profil.num, 120, profil.visage, profil.fond);
+			}
+			
+			afficher_profil();
+            
+            // Tentative de connexion.
+            const peer = new Peer({
+			  host: "0.peerjs.com",
+			  port: 443,
+			  path: "/",
+			  pingInterval: 5000,
+			});
+			
+			function tenter() {
+				pseudo = document.getElementById('pseudo').value;
+				let code_connexion = 'eriannoitcid_'+document.getElementById('code').value+'_v1';
+				
+				const conn = peer.connect(code_connexion);
+				
+				conn.on("open", () => {
+				  conn.send( {type:"nouveau_joueur", pseudo:pseudo, profil:profil} );
+				});
+                
+				conn.on("data", (data) => {
+				  console.log("Données reçues.", data);
+                  if(data.type == "information_connexion") { 
+                    if(data.val) { ouvrir_page_attente(); }
+                  }
+                  if(data.type == 'autres_joueurs') {
+                      autres = data.autres;
+                      afficher_autres();
+                  }
+                  if(data.type == 'manche') {
+                      manche_en_cours.num = data.num;
+                      manche_en_cours.contenu = data.contenu;
+                      
+                      progression_manche.etats = [];
+                      for(let i = 0; i<manche_en_cours.contenu.reponses.length; i++) {
+                          progression_manche.etats[i] = -1;
+                      }
+                  }
+                  if(data.type == 'etat_jeu') {
+                      if(data.ouvert) {
+                          if(!data.indice) {
+                              ouvrir_jeu_sans_indice();
+                          } else {
+                              ouvrir_jeu_avec_indice();
+                          }
+                      } else {
+                          bloquer_ecran();
+                      }
+                  }
+                  if(data.type == 'demande') {
+                    if(data.question == 'resultats') {
+                      conn.send( {type:'resultats', resultats:progression_manche.etats} );
+                    }
+                    if(data.question == 'scorefinal') {
+                      conn.send( {type:'scorefinal', points:progression_manche.points} );
+                    }
+                  }
+				});
+			}
+            
+            let autres = [];
+            let manche_en_cours = {num:-1, contenu:{}};
+            
+            /** 01 - Page d'attente. **/
+            
+            function ouvrir_page_attente() {
+                document.getElementById('contenant').innerHTML = '<span class="grand">En attente...</span><br><div id="monprofil"></div><br><div id="autres_joueurs"></div>';
+                
+                document.getElementById('monprofil').innerHTML = image_de_profil(profil.num, 120, profil.visage, profil.fond)+'<br><b>'+pseudo+'</b>';
+                
+                afficher_autres();
+            }
+            
+            function afficher_autres() {
+                let html_autres = '<table><tr>';
+                for(let i = 0; i<autres.length; i++) {
+                    let style_profil = autres[i].profil;
+                    html_autres += '<td>'+image_de_profil(style_profil.num, 60, style_profil.visage, style_profil.fond)+'</td>';
+                }
+                html_autres += '</tr><tr>';
+                for(let i = 0; i<autres.length; i++) {
+                    html_autres += '<td><b>'+autres[i].pseudo+'</b></td>';
+                }
+                html_autres += '</table>';
+                
+                document.getElementById('autres_joueurs').innerHTML = html_autres;
+            }
+            
+            /** 02 - Jeu sans indices. **/
+            let progression_manche = {pourcent:0, trouves:[], points:0, partie:0, etats:[]};
+			
+			function ouvrir_jeu_sans_indice() {
+				document.getElementById('contenant').innerHTML = '<div id="zone_jeu"><div id="indice">...'+manche_en_cours.contenu.cle+'</div><div id="pourcentage"></div><input type="text" id="prop" onchange="proposer_reponse()"><div id="trouves"></div></div>';
+				
+                progression_manche.pourcent = 0;
+                progression_manche.trouves = [];
+                progression_manche.etats = [];
+                for(let i = 0; i<manche_en_cours.contenu.reponses.length; i++) {
+                  progression_manche.etats[i] = -1;
+                }
+                progression_manche.partie = 0;
+                
+				afficher_trouves();
+			}
+            
+			// Standardisation d'une chaîne.
+			function standard(m) { return m.trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+			
+			function proposer_reponse() {
+				let reponse_essayee = document.getElementById('prop').value;
+				document.getElementById('prop').value = '';
+				
+				for(let i = 0; i<manche_en_cours.contenu.reponses.length; i++) {
+					let reponse_existante = manche_en_cours.contenu.reponses[i].mot;
+					
+					if(standard(reponse_essayee) == standard(reponse_existante)) {
+						if(progression_manche.trouves.indexOf(i) == -1) {
+                            progression_manche.trouves.push(i);
+                            progression_manche.etats[i] = 1;
+                            progression_manche.pourcent++;
+                            progression_manche.points += 100+manche_en_cours.contenu.reponses[i].freq;
+                        }
+						afficher_trouves();
+					}
+				}
+			}
+            
+            function afficher_trouves() {
+				let rep = '';
+				for(let k = 0; k<progression_manche.trouves.length; k++) {
+					rep = '<span class="reponse">'+manche_en_cours.contenu.reponses[progression_manche.trouves[k]].mot+'<span class="points">'+String(100+manche_en_cours.contenu.reponses[progression_manche.trouves[k]].freq)+'</span></span>'+rep;
+				}
+				document.getElementById('trouves').innerHTML = rep;
+                afficher_pourcentage();
+            }
+
+			function afficher_pourcentage() {
+                let pourcentage = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="30" viewBox="0 0 240 30" fill="none"><rect width="240" height="30" rx="8" ry="8" fill="#022"/><rect width="'+String(Math.round(240*progression_manche.pourcent/manche_en_cours.contenu.reponses.length))+'" height="30" rx="8" ry="8" fill="#2d5"/><text x="5" y="20" fill="#000" font-size="20px" font-family="Arial">'+String(progression_manche.pourcent)+'</text><text x="235" y="20" fill="#fff" font-size="20px" font-family="Arial" text-anchor="end">'+String(manche_en_cours.contenu.reponses.length-progression_manche.pourcent)+'</text></svg>';
+                
+				document.getElementById('pourcentage').innerHTML = '<table><tr><td class="small">POURCENTAGE</td><td class="small">SCORE</td></tr><tr><td>'+pourcentage+'</td><td class="big">'+String(progression_manche.points)+'</td></tr></table>';
+			}
+            
+            function bloquer_ecran() {
+                if(progression_manche.partie == 0) {
+                    document.getElementById('contenant').innerHTML = image_de_profil(profil.num, 120, profil.visage, profil.fond)+'<br><b>'+pseudo+'</b><br><br><div id="pourcentage"></div>';
+                    afficher_pourcentage();
+                }
+            }
+            
+            /** 03 - Jeu avec indices. **/
+            
+            function ouvrir_jeu_avec_indice() {
+				document.getElementById('contenant').innerHTML = '<div id="zone_jeu"><div id="indice">...'+manche_en_cours.contenu.cle+'</div><div id="pourcentage"></div><input type="text" id="prop" onchange="proposer_reponse2()"><div id="manquants"></div></div>';
+				
+				afficher_manquants();
+			}
+			
+			function afficher_manquants() {
+				if(progression_manche.pourcent < manche_en_cours.contenu.reponses.length) {
+					let cequimanque = '';
+					for(let i = 0; i<manche_en_cours.contenu.reponses.length; i++) {
+						if(progression_manche.trouves.indexOf(i) == -1) {
+							cequimanque += '<div class="definition"><span class="intitule">Définition.<b>'+String(50+manche_en_cours.contenu.reponses[i].freq)+'</b></span><br>'+manche_en_cours.contenu.reponses[i].def+'</div>';
+						}
+					}
+					document.getElementById('manquants').innerHTML = cequimanque;
+				} else {
+					document.getElementById('manquants').innerHTML = '<span class="bienouej">Bien joué ! Plus de mots à trouver.</span>';
+				}
+				
+                afficher_pourcentage();
+			}
+			
+			function proposer_reponse2() {
+				let val = document.getElementById('prop').value;
+				document.getElementById('prop').value = '';
+				
+				for(let i = 0; i<manche_en_cours.contenu.reponses.length; i++) {
+					let reponse_possible = manche_en_cours.contenu.reponses[i].mot;
+					
+					if(standard(val) == standard(reponse_possible)) {
+						if(progression_manche.trouves.indexOf(i) == -1) {
+                            progression_manche.trouves.push(i);
+                            progression_manche.pourcent++;
+                            progression_manche.points += manche_en_cours.contenu.reponses[i].freq;
+                            progression_manche.etats[i] = 0;
+                        }
+						afficher_pourcentage();
+					}
+				}
+                
+                afficher_manquants();
+			}
+        </script>
+    </body>
+</html>

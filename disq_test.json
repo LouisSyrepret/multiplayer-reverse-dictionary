@@ -1,0 +1,27 @@
+{"liste":[
+    {"cle":"EVRE", "reponses":[
+        {"mot":"fièvre", "def":"Élévation de la température du corps au-dessus de la normale (hyperthermie), accompagnée le plus souvent d'un malaise général et de divers symptômes.", "freq":33},
+        {"mot":"lèvre", "def":"Chacune des deux parties charnues qui forment le contour de la bouche de l'homme.", "freq":35},
+        {"mot":"chèvre", "def":"Mammifère ruminant grimpeur et sauteur, aux nombreuses races sauvages et domestiques, que l'on élève pour son lait, sa viande, quelquefois pour sa toison. (Le mot désigne exclusivement la femelle, dont le mâle est le bouc.)", "freq":38},
+        {"mot":"lièvre", "def":"Mammifère lagomorphe au corps élancé, aux pattes postérieures très longues, aux oreilles allongées, rapide à la course. (La femelle est la hase.)", "freq":42},
+        {"mot":"orfèvre", "def":"Artisan qui fait ou commerçant qui vend les gros ouvrages d'or et d'argent (vaisselle de table et de toilette, luminaires, etc.).", "freq":52},
+        {"mot":"genièvre", "def":"Nom usuel du *********. | Fruit du *********, petite baie noire très parfumée utilisée pour assaisonner certains gibiers, condimenter la choucroute ou aromatiser des marinades.", "freq":52},
+        {"mot":"plèvre", "def":"Membrane recouvrant presque complètement le poumon, à l'exception du hile (petite région de sa face interne par où passent les vaisseaux et l'arbre bronchique).", "freq":54},
+        {"mot":"mièvre", "def":"Qui est d'une grâce affectée et fade, qui manque de vigueur, d'accent.", "freq":55},
+        {"mot":"bec-de-lièvre", "def":"Malformation consistant en une fente de la lèvre supérieure, et éventuellement du palais, dans le prolongement d'une narine.", "freq":60},
+        {"mot":"bièvre", "def":"Ancien nom du castor.", "freq":74},
+        {"mot":"balèvre", "def":"Petite saillie accidentelle d'un élément de construction (pierre notamment) sur un autre.", "freq":85}
+    ]},
+    {"cle":"OLIN", "reponses":[
+        {"mot":"colin", "def":"", "freq":55},
+        {"mot":"kaolin", "def":"", "freq":55},
+        {"mot":"pangolin", "def":"", "freq":62},
+        {"mot":"solin", "def":"", "freq":65},
+        {"mot":"capitolin", "def":"", "freq":69},
+        {"mot":"francolin", "def":"", "freq":71},
+        {"mot":"cipolin", "def":"", "freq":72},
+        {"mot":"ripolin", "def":"", "freq":72},
+        {"mot":"fridolin", "def":"", "freq":77},
+        {"mot":"sarracolin", "def":"", "freq":84}
+    ]}
+], "description":"Disquette test."}

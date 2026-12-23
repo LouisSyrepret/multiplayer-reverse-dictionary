@@ -1,0 +1,317 @@
+<!doctype html>
+<html>
+	<head>
+        <title>Complétude</title>
+		<meta charset="utf-8">
+        
+        <link href="hotestyle.css" rel="stylesheet" />
+		<script src="https://unpkg.com/peerjs@1.3.1/dist/peerjs.min.js"></script>
+    </head>
+    <body>
+        <div id="fond">
+            <div id="contenant">
+                <label for="disquette">Sélectionner une disquette de jeu:</label><br>
+                <input type="file" id="disquette" name="disquette" accept=".json"/><br>
+                <div id="resume_disquette"></div>
+                
+                <button class="bouton_commande" onclick="nouveau_serveur()">Lancer un serveur de jeu.</button><br>
+                <div id="code_de_jeu"></div><br>
+                <button class="bouton_commande" onclick="fermer_serveur()">Clore le serveur.</button><br>
+                
+                <button class="bouton_commande" onclick="commencer_jeu()">Commencer !</button>
+                
+                <div id="connections"></div>
+            </div>
+            <div id="etat_jeu">Préparation</div>
+        </div>
+        
+        <script src="image_profil.js"></script>
+        <script>
+            /** 00 - Écran d'accueil. **/
+            
+            document.getElementById('disquette').addEventListener("change", charger_disquette);
+            let jeu = {charge:false};
+            
+            // Chargement d'une disquette.
+            function charger_disquette() {
+                let disquette_inseree = document.getElementById('disquette').files[0];
+                
+                const lecteur = new FileReader();
+                lecteur.onload = () => {
+                    let resultat = lecteur.result;
+                    let disq_json = JSON.parse(resultat);
+                    jeu.contenu = disq_json; jeu.charge = true;
+                    
+                    let manches = '';
+                    for(let i = 0; i<disq_json.liste.length; i++) {
+                        manches += '<li>'+disq_json.liste[i].cle+' : '+disq_json.liste[i].reponses.length+' réponses.</li>';
+                    }
+                    
+                    document.getElementById('resume_disquette').innerHTML = '<b>Disquette lancée. '+String(disq_json.liste.length)+' manches.</b><br><small>'+disq_json.description+'</small><br><details><summary>Résumé des manches.</summary><ol>'+manches+'</ol></details>';
+                };
+                lecteur.readAsText(disquette_inseree);
+            }
+            
+            // Lancement d'un serveur.
+            const car_autorise = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+            
+            function code_aleatoire(n) {
+                let code = '';
+                for(let i = 0; i<n; i++) {
+                    code += car_autorise[Math.floor(62*Math.random())];
+                }
+                return code;
+            }
+            
+            let donnees_jeu = {code:""};
+            
+            let pairs_connectes = []; let peer;
+            
+            function joueur_nomme(nom_pair) {
+                for(let i = 0; i<pairs_connectes.length; i++) {
+                    if(pairs_connectes[i].pair == nom_pair) { return i; }
+                }
+                return -1;
+            }
+            
+            function nouveau_serveur() {
+                let code_jeu = code_aleatoire(6);
+                donnees_jeu.code = code_jeu;
+                
+                document.getElementById('code_de_jeu').innerHTML = code_jeu;
+            
+                peer = new Peer('eriannoitcid_'+code_jeu+'_v1', {
+                  host: "0.peerjs.com",
+                  port: 443,
+                  path: "/",
+                  pingInterval: 5000,
+                });
+
+                // When someone connects.
+                peer.on("connection", (conn) => {
+                  console.log(conn.peer);
+                  pairs_connectes.push({conn:conn, pair:conn.peer, pseudo:"", profil:{}});
+                  
+                  const attente_interaction = setTimeout(function() {
+                      conn.send( {type:"information_connexion", val:true} );
+
+                      // Information des profils de chaque joueur.
+                      for(let i = 0; i<pairs_connectes.length; i++) {
+                          let autres = [];
+                          for(let j = 0; j<pairs_connectes.length; j++) {
+                              if(i != j) {
+                                  autres.push({pseudo:pairs_connectes[j].pseudo, profil:pairs_connectes[j].profil});
+                              }
+                          }
+                          pairs_connectes[i].conn.send( {type:"autres_joueurs", autres:autres} );
+                      }
+                  }, 500);
+
+                  conn.on("data", (data) => {
+                    if(data.type == "nouveau_joueur") {	
+                      pairs_connectes[joueur_nomme(conn.peer)].pseudo = data.pseudo;
+                      pairs_connectes[joueur_nomme(conn.peer)].profil = data.profil;
+                        
+                      afficher_joueurs();
+                    }
+                      
+                    if(data.type == "resultats") {
+                        pairs_connectes[joueur_nomme(conn.peer)].resultats = data.resultats;
+                    }
+                    if(data.type == "scorefinal") {
+                        pairs_connectes[joueur_nomme(conn.peer)].score = data.points;
+                    }
+                  });
+                });
+                
+            }
+            
+            function afficher_joueurs() {
+                let profil_joueurs = '<table><tr>';
+                for(let i = 0; i<pairs_connectes.length; i++) {
+                    let style_profil = pairs_connectes[i].profil;
+                    profil_joueurs += '<td>'+image_de_profil(style_profil.num, 90, style_profil.visage, style_profil.fond)+'</td>';
+                }
+                profil_joueurs += '</tr><tr>';
+                for(let i = 0; i<pairs_connectes.length; i++) {
+                    profil_joueurs += '<td class="pseudo_cell">'+pairs_connectes[i].pseudo+'</td>';
+                }
+                profil_joueurs += '</table>';
+                
+                document.getElementById('connections').innerHTML = profil_joueurs;
+            }
+            
+            function fermer_serveur() {
+                peer.destroy();
+            }
+            
+            /** 01 - Ecran de progression. **/
+            
+            
+            
+            /** 02 - Ecran sans indices. **/
+            
+            let manche = 0;
+            
+            function commencer_jeu() {
+                document.getElementById('etat_jeu').innerHTML = 'Manche : 1/'+String(jeu.contenu.liste.length);
+                for(let i = 0; i<pairs_connectes.length; i++) {
+                    pairs_connectes[i].conn.send( {type:"manche", num:0, contenu:jeu.contenu.liste[0]} );
+                    pairs_connectes[i].score = 0;
+                }
+                
+                document.getElementById('contenant').innerHTML = '<div id="terminaison">'+jeu.contenu.liste[0].cle+'</div><br><div id="info_indice">'+jeu.contenu.liste[0].reponses.length+' mots à trouver</div><br><div id="mode_jeu">Sans définitions.</div><br><div id="chronometre">03:00</div><button class="bouton_commande" onclick="lancer_chronometre()">Commencer.</button><br><div id="suite_jeu"><button class="bouton_commande" onclick="afficher_indices()">Passer en mode définitions.</button></div>';
+            }
+            
+            function commencer_manche() {
+                document.getElementById('etat_jeu').innerHTML = 'Manche : '+String(manche+1)+'/'+String(jeu.contenu.liste.length);
+                for(let i = 0; i<pairs_connectes.length; i++) {
+                    pairs_connectes[i].conn.send( {type:"manche", num:manche, contenu:jeu.contenu.liste[manche]} );
+                }
+                
+                secondes_restantes = 3*6;
+                definitions_donnees = false;
+                
+                document.getElementById('contenant').innerHTML = '<div id="terminaison">'+jeu.contenu.liste[manche].cle+'</div><br><div id="info_indice">'+jeu.contenu.liste[manche].reponses.length+' mots à trouver</div><br><div id="mode_jeu">Sans définitions.</div><br><div id="chronometre">03:00</div><button class="bouton_commande" onclick="lancer_chronometre()">Commencer.</button><br><div id="suite_jeu"><button class="bouton_commande" onclick="afficher_indices()">Passer en mode définitions.</button></div>';
+            }
+            
+            let secondes_restantes = 3*6; let chrono;
+            
+            function remplir(ch,l) { if(ch.length < l) { return remplir('0'+ch,l) } return ch; }
+            
+            function lancer_chronometre() {
+                lancer_joueurs();
+                chrono = setInterval(function(){ 
+                    document.getElementById('chronometre').innerHTML = remplir(String(Math.floor(secondes_restantes/60)),2)+':'+remplir(String(secondes_restantes%60),2);
+                    secondes_restantes--;
+                    if(secondes_restantes<0) {
+                        clearInterval(chrono);
+                        bloquer_joueurs();
+                    }
+                }, 1000);
+            }
+            
+            let definitions_donnees = false;
+            
+            function lancer_joueurs() {
+                for(let i = 0; i<pairs_connectes.length; i++) {
+                    pairs_connectes[i].conn.send( {type:"etat_jeu", ouvert:true, indice:definitions_donnees} );
+                }
+            }
+            
+            function bloquer_joueurs() {
+                for(let i = 0; i<pairs_connectes.length; i++) {
+                    pairs_connectes[i].conn.send( {type:"etat_jeu", ouvert:false, indice:definitions_donnees} );
+                }
+            }
+        
+            
+            /** 03 - Ecran avec indices. **/
+            
+            function afficher_indices() {
+                document.getElementById('mode_jeu').innerHTML = 'Avec définitions';
+                definitions_donnees = true;
+                secondes_restantes = 3*6;
+                document.getElementById('chronometre').innerHTML = '03:00';
+                document.getElementById('suite_jeu').innerHTML = '<button class="bouton_commande" onclick="afficher_resultats()">Afficher les résultats.</button>';
+            }
+            
+            /** 04 - Ecran de scores. **/
+            
+            let etape = -1;
+            
+            function afficher_resultats() {
+                etape = -1;
+                if(manche < jeu.contenu.liste.length-1) {
+                    document.getElementById('contenant').innerHTML = '<button onclick="solution_suivante()" class="avancer">▶</button><br><table><tr><td id="td_definition"></td></tr><tr><td id="td_reponse"></td></tr></table><br><div id="joueurs"></div><br><button class="bouton_commande" onclick="manche_suivante()">Manche suivante.</button>';
+                } else {
+                    document.getElementById('contenant').innerHTML = '<button onclick="solution_suivante()" class="avancer">▶</button><br><table><tr><td id="td_definition"></td></tr><tr><td id="td_reponse"></td></tr></table><br><div id="joueurs"></div><br><button class="bouton_commande" onclick="resultats_complets()">Résultats complets.</button>';
+                }
+                
+                for(let i = 0; i<pairs_connectes.length; i++) {
+                    pairs_connectes[i].conn.send( {type:"demande", question:"resultats"} );
+                }
+                
+                let table_joueurs = '<table><tr>';
+                for(let i = 0; i<pairs_connectes.length; i++) {
+                    let style_profil = pairs_connectes[i].profil;
+                    table_joueurs += '<td id="statut_'+String(i)+'"></td>';
+                }
+                table_joueurs += '</tr><tr>';
+                for(let i = 0; i<pairs_connectes.length; i++) {
+                    let style_profil = pairs_connectes[i].profil;
+                    table_joueurs += '<td>'+image_de_profil(style_profil.num, 60, style_profil.visage, style_profil.fond)+'</td>';
+                }
+                table_joueurs += '</tr><tr>';
+                for(let i = 0; i<pairs_connectes.length; i++) {
+                    table_joueurs += '<td class="pseudo_cell">'+pairs_connectes[i].pseudo+'</td>';
+                }
+                table_joueurs += '</tr></table>';
+                
+                document.getElementById('joueurs').innerHTML = table_joueurs;
+                
+            }
+            
+            function solution_suivante() {
+                etape++;
+                let vraie_etape = Math.floor(etape/3);
+                if(vraie_etape>=jeu.contenu.liste[manche].reponses.length) { etape--; }
+                
+                if(etape%3 == 0) {
+                    document.getElementById('td_definition').innerHTML = '<div class="definition"><span class="intitule">Définition.<b>100+'+String(jeu.contenu.liste[manche].reponses[vraie_etape].freq)+'</b></span><br>'+jeu.contenu.liste[manche].reponses[vraie_etape].def+'</div>';
+                    document.getElementById('td_reponse').innerHTML = '';
+                    
+                    for(let i = 0; i<pairs_connectes.length; i++) {
+                        document.getElementById('statut_'+String(i)).innerHTML = '';
+                    }
+                    
+                }
+                
+                if(etape%3 == 1) {
+                    document.getElementById('td_reponse').innerHTML = '<span class="reponse">'+jeu.contenu.liste[manche].reponses[vraie_etape].mot+'</span>';
+                }
+                
+                if(etape%3 == 2) {
+                    for(let i = 0; i<pairs_connectes.length; i++) {
+                        if(pairs_connectes[i].resultats[vraie_etape] == -1) {
+                            document.getElementById('statut_'+String(i)).innerHTML = '<span class="pastrouve">+0</span>';
+                        }
+                        if(pairs_connectes[i].resultats[vraie_etape] == 0) {
+                            document.getElementById('statut_'+String(i)).innerHTML = '<span class="avecindice">+'+String(50+jeu.contenu.liste[manche].reponses[vraie_etape].freq)+'</span>';
+                        }
+                        if(pairs_connectes[i].resultats[vraie_etape] == 1) {
+                            document.getElementById('statut_'+String(i)).innerHTML = '<span class="sansindice">+'+String(100+jeu.contenu.liste[manche].reponses[vraie_etape].freq)+'</span>';
+                        }
+                    }
+                }
+                
+            }
+            
+            function manche_suivante() {
+                manche++;
+                if(manche < jeu.contenu.liste.length) {
+                    commencer_manche();
+                }
+            }
+            
+            function resultats_complets() {
+                for(let i = 0; i<pairs_connectes.length; i++) {
+                    pairs_connectes[i].conn.send( {type:"demande", question:"scorefinal"} );
+                }
+                
+                document.getElementById('contenant').innerHTML = '<button onclick="afficher_table()" class="commande">Afficher le tableau de score.</button><br><div id="scores"></div>';
+            }
+            
+            function afficher_table() {
+                pairs_connectes.sort((a, b) => a.score - b.score);
+                let code_table = '<table>';
+                for(let i = 0; i<pairs_connectes.length; i++) {
+                    let style_profil = pairs_connectes[i].profil;
+                    code_table += '<tr><td>'+image_de_profil(style_profil.num, 90, style_profil.visage, style_profil.fond)+'</td><td class="td_pseudo">'+pairs_connectes[i].pseudo+'</td><td class="td_score">'+String(pairs_connectes[i].score)+'</td></tr>';
+                }
+                code_table += '</table>';""
+                document.getElementById('scores').innerHTML = code_table;
+            }
+        </script>
+    </body>
+</html>

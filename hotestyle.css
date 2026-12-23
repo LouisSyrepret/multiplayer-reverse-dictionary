@@ -1,0 +1,139 @@
+div#fond {
+  background-color: pink;
+  position: absolute;
+  left: 0px; top: 0px;
+  width: 100%; height:100%;
+}
+
+div#contenant {
+  background-color: rgba(100,0,0,0.1);
+  border-radius: 8px;
+  padding: 10px; margin: 8px;
+  
+  font-family: Arial;
+}
+
+button.bouton_commande {
+  border: 2px solid black;
+  border-radius: 5px;
+  background-color: yellow;
+  margin: 2px 0px 0px 0px;
+  font-weight: 600;
+}
+
+div#resume_disquette {
+  border: 1px solid #888;
+  background-color: #fde;
+  padding: 3px 10px;
+  margin: 5px 0px;
+}
+
+div#resume_disquette small {
+  color: #555;
+  font-style: italic;
+}
+
+div#resume_disquette details {
+  border-left: 2px solid #f05;
+}
+
+div#code_de_jeu {
+  font-family: Courier New;
+  font-size: 2.5em;
+  font-weight: bold;
+  width: fit-content;
+  background-color: #ccc;
+}
+
+div#terminaison {
+  font-size: 3em;
+  font-family: Courier New;
+  font-weight: bold;
+}
+
+div#chronometre {
+  font-size: 3em;
+  font-family: Courier New;
+  font-weight: bold;
+  background-color: #ccc;
+  width: fit-content;
+  border: 2px solid black;
+}
+
+span.reponse {
+  background-color: white;
+  color: black;
+  margin: 5px; padding: 0px 8px;
+  box-shadow: 4px 3px 1px black;
+  font-size: 2em;
+  font-family: Courier New;
+  font-weight: bold;
+}
+
+.definition {
+  background-color: white;
+  color: black;
+  margin: 5px;
+  padding: 3px 10px;
+  font-size: 0.7em;
+  border-left: 5px solid #888;
+  font-family: Consolas;
+}
+
+span.points {
+  color: #888;
+  margin-left: 20px;
+  background-color: #eee;
+}
+
+
+.intitule {
+  background-color: #ccc;
+  font-variant-caps: small-caps;
+  font-weight: bold;
+  font-size: 1.1em;
+}
+
+.intitule b {
+  font-size: 2em;
+  padding-left: 20px;
+}
+
+
+div#etat_jeu {
+  background-color: purple;
+  color: white;
+  font-family: Arial;
+  font-weight: bold;
+  width: fit-content;
+  padding: 50px 15px 5px 15px;
+  border-radius: 15px;
+  position: absolute;
+  right: 8px;
+  top: -30px;
+}
+
+
+.avecindice {
+  background-color: gold;
+  font-weight: bold;
+  text-align: center;
+}
+
+.sansindice {
+  background-color: limegreen;
+  font-weight: bold;
+  text-align: center;
+}
+
+.pastrouve {
+  background-color: black;
+  font-weight: bold;
+  color: white;
+}
+
+button.avancer {
+  font-size: 3em;
+  border: none;
+  background-color: transparent;
+}
